@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Planner from './pages/Planner';
 import Habits from './pages/Habits';
+import Dashboard from './pages/Dashboard';
 
 function App() {
   return (
@@ -23,7 +24,7 @@ function App() {
               <Route element={<ProtectedRoute />}>
                 <Route path="/" element={<Planner />} />
                 <Route path="/habits" element={<Habits />} />
-                <Route path="/dashboard" element={<Planner />} />
+                <Route path="/dashboard" element={<Dashboard />} />
               </Route>
 
               {/* Catch-all route */}
