@@ -27,6 +27,7 @@ const Planner = () => {
   const [priority, setPriority] = useState('medium');
   const [category, setCategory] = useState('Work');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Fetch all tasks for the logged in user
   const fetchTasks = async () => {
@@ -58,8 +59,12 @@ const Planner = () => {
   // Create new task
   const handleCreateTask = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      setFormError('Task title is required');
+      return;
+    }
 
+    setFormError('');
     setIsSubmitting(true);
     try {
       const res = await api.post('/tasks', {
@@ -76,7 +81,7 @@ const Planner = () => {
       setDescription('');
       setStartTime('');
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create task');
+      setFormError(err.response?.data?.message || 'Failed to create task');
     } finally {
       setIsSubmitting(false);
     }
@@ -167,6 +172,7 @@ const Planner = () => {
         {/* Task Form */}
         <section className="planner-card task-form-card">
           <h3>Add Task</h3>
+          {formError && <div className="error-banner">{formError}</div>}
           <form onSubmit={handleCreateTask} className="task-form">
             <div className="form-group">
               <label htmlFor="task-title">Task Title</label>

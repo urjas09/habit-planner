@@ -31,6 +31,7 @@ const Habits = () => {
   const [frequency, setFrequency] = useState('daily');
   const [targetDays, setTargetDays] = useState(ALL_DAYS);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const past7Days = getLast7Days();
   const todayStr = past7Days[past7Days.length - 1].dateStr;
@@ -65,8 +66,12 @@ const Habits = () => {
   // Create Habit
   const handleCreateHabit = async (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setFormError('Habit name is required');
+      return;
+    }
 
+    setFormError('');
     setIsSubmitting(true);
     try {
       const res = await api.post('/habits', {
@@ -78,7 +83,7 @@ const Habits = () => {
       setName('');
       setTargetDays(ALL_DAYS);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create habit');
+      setFormError(err.response?.data?.message || 'Failed to create habit');
     } finally {
       setIsSubmitting(false);
     }
@@ -162,6 +167,7 @@ const Habits = () => {
         {/* Create Habit Form */}
         <section className="planner-card">
           <h3>Create New Habit</h3>
+          {formError && <div className="error-banner">{formError}</div>}
           <form onSubmit={handleCreateHabit} className="task-form">
             <div className="form-group">
               <label htmlFor="habit-name">Habit Name</label>

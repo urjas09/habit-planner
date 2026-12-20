@@ -1,5 +1,6 @@
 const Habit = require('../models/Habit');
 const HabitLog = require('../models/HabitLog');
+const { isValidObjectId, isValidDateString } = require('../utils/validators');
 
 // Format a Date object as YYYY-MM-DD in local time
 const formatLocalDate = (date) => {
@@ -102,6 +103,10 @@ const getHabits = async (req, res) => {
 // GET /api/habits/:id/streak - Get streak details for a single habit
 const getHabitStreak = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid habit ID' });
+    }
+
     const today = req.query.today || formatLocalDate(new Date());
     const habit = await Habit.findOne({ _id: req.params.id, user: req.user._id });
 
@@ -157,6 +162,14 @@ const createHabit = async (req, res) => {
 // PUT /api/habits/:id - Update habit details or archive status
 const updateHabit = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid habit ID' });
+    }
+
+    if (req.body.name !== undefined && !String(req.body.name).trim()) {
+      return res.status(400).json({ message: 'Habit name cannot be empty' });
+    }
+
     const habit = await Habit.findOneAndUpdate(
       { _id: req.params.id, user: req.user._id },
       req.body,
@@ -176,6 +189,10 @@ const updateHabit = async (req, res) => {
 // DELETE /api/habits/:id - Delete a habit and all of its associated logs
 const deleteHabit = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid habit ID' });
+    }
+
     const habit = await Habit.findOneAndDelete({
       _id: req.params.id,
       user: req.user._id,
@@ -196,7 +213,14 @@ const deleteHabit = async (req, res) => {
 // POST /api/habits/:id/log - Toggle check-off for a specific date
 const toggleHabitLog = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid habit ID' });
+    }
+
     const date = req.body.date || formatLocalDate(new Date());
+    if (!isValidDateString(date)) {
+      return res.status(400).json({ message: 'Valid date (YYYY-MM-DD) is required' });
+    }
 
     const habit = await Habit.findOne({ _id: req.params.id, user: req.user._id });
     if (!habit) {

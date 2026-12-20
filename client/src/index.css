@@ -18,11 +18,13 @@
   padding: 0;
 }
 
+html,
 body {
   font-family: var(--font-family);
   background-color: var(--bg-main);
   color: var(--text-main);
   line-height: 1.5;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -47,6 +49,12 @@ body {
   gap: 0.75rem;
 }
 
+.nav-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .nav-logo {
   font-size: 1.25rem;
   font-weight: 700;
@@ -54,11 +62,28 @@ body {
   text-decoration: none;
 }
 
+.nav-toggle {
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .nav-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.nav-links.is-open {
+  display: flex;
 }
 
 .nav-link {
@@ -77,6 +102,12 @@ body {
   background-color: var(--bg-main);
 }
 
+.nav-link.active {
+  color: var(--primary);
+  background-color: #eff6ff;
+  font-weight: 600;
+}
+
 .btn-signup-link {
   background-color: var(--primary);
   color: #ffffff !important;
@@ -89,8 +120,7 @@ body {
 .nav-user {
   font-size: 0.9rem;
   color: var(--text-muted);
-  margin-left: auto;
-  padding: 0 0.5rem;
+  padding: 0.35rem 0.75rem;
 }
 
 .btn-logout {
@@ -274,6 +304,22 @@ body {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+  }
+
+  .nav-toggle {
+    display: none;
+  }
+
+  .nav-links {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding-top: 0;
+  }
+
+  .nav-user {
+    margin-left: auto;
+    padding: 0 0.5rem;
   }
 
   .auth-card {
