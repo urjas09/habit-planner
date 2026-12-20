@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getHabits,
+  getHabitStreak,
   createHabit,
   updateHabit,
   deleteHabit,
@@ -22,5 +23,8 @@ router.route('/:id')
 
 router.route('/:id/log')
   .post(toggleHabitLog);
+
+router.route('/:id/streak')
+  .get(getHabitStreak);
 
 module.exports = router;

@@ -1,19 +1,129 @@
 const Habit = require('../models/Habit');
 const HabitLog = require('../models/HabitLog');
 
-// GET /api/habits - Get all habits and their logs for the current user
+// Format a Date object as YYYY-MM-DD in local time
+const formatLocalDate = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+// Shift a YYYY-MM-DD string backwards by offsetDays using UTC to avoid DST issues
+const shiftDateString = (dateStr, offsetDays) => {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day - offsetDays));
+  return utcDate.toISOString().split('T')[0];
+};
+
+// Return exact day difference between two YYYY-MM-DD strings
+const diffDays = (earlierStr, laterStr) => {
+  const [y1, m1, d1] = earlierStr.split('-').map(Number);
+  const [y2, m2, d2] = laterStr.split('-').map(Number);
+  const t1 = Date.UTC(y1, m1 - 1, d1);
+  const t2 = Date.UTC(y2, m2 - 1, d2);
+  return Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
+};
+
+// Calculate currentStreak and longestStreak from an array of YYYY-MM-DD strings
+const calculateStreaks = (dateStrings, todayStr) => {
+  const uniqueDates = [...new Set(dateStrings)].sort();
+  if (uniqueDates.length === 0) {
+    return { currentStreak: 0, longestStreak: 0 };
+  }
+
+  let longestStreak = 1;
+  let runningStreak = 1;
+
+  for (let i = 1; i < uniqueDates.length; i++) {
+    if (diffDays(uniqueDates[i - 1], uniqueDates[i]) === 1) {
+      runningStreak++;
+      if (runningStreak > longestStreak) {
+        longestStreak = runningStreak;
+      }
+    } else {
+      runningStreak = 1;
+    }
+  }
+
+  const dateSet = new Set(uniqueDates);
+  const today = todayStr || formatLocalDate(new Date());
+  const yesterday = shiftDateString(today, 1);
+
+  let offset = 0;
+  if (dateSet.has(today)) {
+    offset = 0;
+  } else if (dateSet.has(yesterday)) {
+    offset = 1;
+  } else {
+    return { currentStreak: 0, longestStreak };
+  }
+
+  let currentStreak = 0;
+  while (dateSet.has(shiftDateString(today, offset))) {
+    currentStreak++;
+    offset++;
+  }
+
+  return { currentStreak, longestStreak };
+};
+
+// GET /api/habits - Get all habits and their logs + streaks for the current user
 const getHabits = async (req, res) => {
   try {
+    const today = req.query.today || formatLocalDate(new Date());
     const habits = await Habit.find({ user: req.user._id }).sort({ createdAt: -1 });
 
-    // Also fetch the last 14 days of logs so the UI can show completion status
     const habitIds = habits.map((h) => h._id);
     const logs = await HabitLog.find({
       habit: { $in: habitIds },
       user: req.user._id,
+      completed: true,
     });
 
-    res.status(200).json({ habits, logs });
+    const habitsWithStreaks = habits.map((habit) => {
+      const habitDates = logs
+        .filter((log) => log.habit.toString() === habit._id.toString())
+        .map((log) => log.date);
+      const { currentStreak, longestStreak } = calculateStreaks(habitDates, today);
+      return {
+        ...habit.toObject(),
+        currentStreak,
+        longestStreak,
+      };
+    });
+
+    res.status(200).json({ habits: habitsWithStreaks, logs });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// GET /api/habits/:id/streak - Get streak details for a single habit
+const getHabitStreak = async (req, res) => {
+  try {
+    const today = req.query.today || formatLocalDate(new Date());
+    const habit = await Habit.findOne({ _id: req.params.id, user: req.user._id });
+
+    if (!habit) {
+      return res.status(404).json({ message: 'Habit not found' });
+    }
+
+    const logs = await HabitLog.find({
+      habit: req.params.id,
+      user: req.user._id,
+      completed: true,
+    });
+
+    const dateStrings = logs.map((log) => log.date);
+    const { currentStreak, longestStreak } = calculateStreaks(dateStrings, today);
+
+    res.status(200).json({
+      habitId: habit._id,
+      currentStreak,
+      longestStreak,
+      totalCompleted: dateStrings.length,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -34,7 +144,11 @@ const createHabit = async (req, res) => {
       user: req.user._id,
     });
 
-    res.status(201).json(habit);
+    res.status(201).json({
+      ...habit.toObject(),
+      currentStreak: 0,
+      longestStreak: 0,
+    });
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
@@ -71,7 +185,6 @@ const deleteHabit = async (req, res) => {
       return res.status(404).json({ message: 'Habit not found' });
     }
 
-    // Clean up all related logs (cascade delete)
     await HabitLog.deleteMany({ habit: req.params.id });
 
     res.status(200).json({ message: 'Habit and related logs deleted' });
@@ -83,9 +196,8 @@ const deleteHabit = async (req, res) => {
 // POST /api/habits/:id/log - Toggle check-off for a specific date
 const toggleHabitLog = async (req, res) => {
   try {
-    const date = req.body.date || new Date().toISOString().split('T')[0];
+    const date = req.body.date || formatLocalDate(new Date());
 
-    // Ensure the habit exists and belongs to the user
     const habit = await Habit.findOne({ _id: req.params.id, user: req.user._id });
     if (!habit) {
       return res.status(404).json({ message: 'Habit not found' });
@@ -128,8 +240,10 @@ const toggleHabitLog = async (req, res) => {
 
 module.exports = {
   getHabits,
+  getHabitStreak,
   createHabit,
   updateHabit,
   deleteHabit,
   toggleHabitLog,
+  calculateStreaks,
 };

@@ -33,11 +33,12 @@ const Habits = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const past7Days = getLast7Days();
+  const todayStr = past7Days[past7Days.length - 1].dateStr;
 
   const fetchHabitsData = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/habits');
+      const res = await api.get(`/habits?today=${todayStr}`);
       setHabits(res.data.habits || []);
       setLogs(res.data.logs || []);
     } catch (err) {
@@ -88,16 +89,28 @@ const Habits = () => {
     try {
       const res = await api.post(`/habits/${habitId}/log`, { date: dateStr });
       if (res.data.completed) {
-        // Add new log to state
         setLogs((prev) => [...prev, res.data.log]);
       } else {
-        // Remove log from state
         setLogs((prev) =>
           prev.filter(
             (log) => !(log.habit === habitId && log.date === dateStr)
           )
         );
       }
+
+      // Refresh streak counts from the backend
+      const streakRes = await api.get(`/habits/${habitId}/streak?today=${todayStr}`);
+      setHabits((prev) =>
+        prev.map((h) =>
+          h._id === habitId
+            ? {
+                ...h,
+                currentStreak: streakRes.data.currentStreak,
+                longestStreak: streakRes.data.longestStreak,
+              }
+            : h
+        )
+      );
     } catch (err) {
       console.error('Failed to toggle habit log:', err);
     }
@@ -229,6 +242,14 @@ const Habits = () => {
                         <span className="badge badge-category">{habit.frequency}</span>
                         <span className="habit-days-text">
                           {habit.targetDays.length === 7 ? 'Every day' : habit.targetDays.join(', ')}
+                        </span>
+                      </div>
+                      <div className="streak-row">
+                        <span className={`streak-badge ${(habit.currentStreak || 0) > 0 ? 'streak-active' : ''}`}>
+                          Current streak: {habit.currentStreak || 0} {habit.currentStreak === 1 ? 'day' : 'days'}
+                        </span>
+                        <span className="streak-badge">
+                          Longest: {habit.longestStreak || 0} {habit.longestStreak === 1 ? 'day' : 'days'}
                         </span>
                       </div>
                     </div>
