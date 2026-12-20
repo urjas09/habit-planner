@@ -10,7 +10,11 @@ const taskRoutes = require('./routes/taskRoutes');
 const habitRoutes = require('./routes/habitRoutes');
 const statsRoutes = require('./routes/statsRoutes');
 
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || '*',
+  })
+);
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
